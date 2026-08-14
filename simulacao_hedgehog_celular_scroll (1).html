@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hedgehog e Lipoproteínas — Simulação</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f5f7fb;margin:0;padding:20px;color:#1f2937}
+.container{max-width:1050px;margin:auto}
+h1{text-align:center;margin:5px 0 8px}
+.subtitle{text-align:center;color:#64748b;margin-bottom:18px}
+.panel{background:white;border-radius:16px;padding:18px;box-shadow:0 4px 16px #0001;margin-bottom:16px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:bold;cursor:pointer;background:#334155;color:white}
+button:hover{opacity:.9}
+#tissue{position:relative;height:430px;min-width:930px;overflow:hidden;border-radius:14px;background:#eef2ff;border:2px solid #cbd5e1}
+.tissue-scroll{width:100%;overflow-x:auto;overflow-y:hidden;border-radius:14px;-webkit-overflow-scrolling:touch}.tissue-scroll::-webkit-scrollbar{height:10px}.tissue-scroll::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:10px}.cell{position:absolute;width:72px;height:72px;border-radius:50%;background:#fff;border:3px solid #94a3b8;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;font-weight:bold;box-sizing:border-box}
+.cell.source{border-color:#7c3aed;background:#f3e8ff}
+.cell.target{border-color:#0f766e;background:#ccfbf1}
+.signal{position:absolute;width:16px;height:16px;border-radius:50%;background:#f59e0b;box-shadow:0 0 10px #f59e0b;z-index:5}
+.truck{position:absolute;width:48px;height:28px;border-radius:7px;background:#2563eb;color:white;font-size:20px;text-align:center;line-height:28px;z-index:4}
+.legend{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.legend span{display:flex;align-items:center;gap:6px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.info{font-size:15px;line-height:1.5}
+.status{text-align:center;font-weight:bold;margin:10px 0}
+.badge{display:inline-block;padding:5px 9px;border-radius:999px;background:#e2e8f0}.scroll-hint{text-align:center;font-size:13px;color:#64748b;margin:7px 0 0}@media(max-width:600px){body{padding:10px}.panel{padding:12px}h1{font-size:22px}.subtitle{font-size:14px}.controls button{flex:1;min-width:145px}.scroll-hint{display:block}}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🧬 Como o Hedgehog se movimenta?</h1>
+<div class="subtitle">Simulação didática inspirada nos estudos com <i>Drosophila melanogaster</i></div>
+
+<div class="panel">
+<div class="controls">
+<button onclick="startSim(true)">▶ Com lipoproteínas</button>
+<button onclick="startSim(false)">▶ Poucas lipoproteínas</button>
+<button onclick="resetSim()">↺ Reiniciar</button>
+</div>
+<div class="status" id="status">Escolha uma simulação.</div>
+<div class="tissue-scroll"><div class="tissue-scroll"><div id="tissue"></div></div><div class="scroll-hint">📱 No celular, deslize para a esquerda ou direita para ver todo o tecido.</div></div>
+<div class="legend">
+<span><i class="dot" style="background:#f59e0b"></i> Hedgehog</span>
+<span><i class="dot" style="background:#2563eb"></i> Lipoproteína</span>
+<span><i class="dot" style="background:#7c3aed"></i> Célula produtora</span>
+<span><i class="dot" style="background:#0f766e"></i> Célula distante</span>
+</div>
+</div>
+
+<div class="panel info">
+<b>O que observar:</b>
+<ul>
+<li><b>Com lipoproteínas:</b> os “veículos” carregam o Hedgehog para regiões mais distantes.</li>
+<li><b>Com poucas lipoproteínas:</b> o Hedgehog tende a permanecer mais próximo da região onde é produzido.</li>
+</ul>
+<p><b>Importante:</b> esta é uma <b>simulação didática</b>, não uma reprodução exata das dimensões ou velocidades celulares reais. Ela representa visualmente a ideia de transporte de longo alcance.</p>
+<p>A literatura descreve que, em <i>Drosophila</i>, a redução de lipoproteínas afeta principalmente a sinalização de Hedgehog de longo alcance.</p>
+</div>
+</div>
+
+<script>
+const tissue=document.getElementById("tissue");
+const statusEl=document.getElementById("status");
+let cells=[], anims=[], running=false;
+
+function makeCells(){
+  tissue.innerHTML="";
+  cells=[];
+  const positions=[
+    [45,175],[160,95],[160,255],[280,175],[400,95],[400,255],
+    [520,175],[640,95],[640,255],[760,175],[880,175]
+  ];
+  positions.forEach((p,i)=>{
+    const d=document.createElement("div");
+    d.className="cell "+(i===0?"source":"")+(i===10?" target":"");
+    d.style.left=p[0]+"px"; d.style.top=p[1]+"px";
+    d.innerHTML=i===0?"PRODUTORA<br>Hh":"CÉLULA";
+    tissue.appendChild(d); cells.push({x:p[0]+36,y:p[1]+36});
+  });
+}
+function resetSim(){
+  running=false; anims.forEach(clearInterval); anims=[];
+  makeCells(); statusEl.innerHTML="Escolha uma simulação.";
+}
+function move(el,x1,y1,x2,y2,duration,cb){
+  const start=performance.now();
+  function step(t){
+    let p=Math.min(1,(t-start)/duration);
+    el.style.left=(x1+(x2-x1)*p-8)+"px";
+    el.style.top=(y1+(y2-y1)*p-8)+"px";
+    if(p<1) requestAnimationFrame(step); else if(cb) cb();
+  }
+  requestAnimationFrame(step);
+}
+function startSim(withLp){
+  if(running) return;
+  resetSim(); running=true;
+  statusEl.innerHTML=withLp
+    ? '<span class="badge">COM lipoproteínas: transporte de longo alcance</span>'
+    : '<span class="badge">POUCAS lipoproteínas: sinal mais concentrado perto da origem</span>';
+  const source=cells[0];
+  if(withLp){
+    let i=1;
+    function cycle(){
+      if(i>=cells.length){running=false;return;}
+      const target=cells[i];
+      const truck=document.createElement("div");
+      truck.className="truck"; truck.textContent="🚚";
+      truck.style.left=(source.x-24)+"px"; truck.style.top=(source.y-14)+"px";
+      tissue.appendChild(truck);
+      move(truck,source.x,source.y,target.x,target.y,700,()=>{
+        const s=document.createElement("div"); s.className="signal";
+        s.style.left=(target.x-8)+"px"; s.style.top=(target.y-8)+"px";
+        tissue.appendChild(s);
+        setTimeout(()=>s.remove(),700);
+        truck.remove(); i++; setTimeout(cycle,250);
+      });
+    }
+    cycle();
+  } else {
+    for(let j=0;j<4;j++){
+      setTimeout(()=>{
+        const s=document.createElement("div"); s.className="signal";
+        s.style.left=(source.x-8+j*12)+"px"; s.style.top=(source.y-8+(j%2)*18)+"px";
+        tissue.appendChild(s);
+        setTimeout(()=>s.remove(),1800);
+      },j*180);
+    }
+    setTimeout(()=>{running=false;},2500);
+  }
+}
+makeCells();
+</script>
+</body>
+</html>
